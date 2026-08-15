@@ -151,3 +151,9 @@ const GameState = (() => {
   };
 
 })();
+
+// Load the optional Simplified Chinese presentation layer. It only translates
+// visible DOM text and leaves game state / protocol values untouched.
+void import('/js/i18n-zh-cn.js').catch((err) => {
+  console.warn('[i18n] failed to load zh-CN translations', err);
+});
