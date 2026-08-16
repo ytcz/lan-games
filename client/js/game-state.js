@@ -152,8 +152,10 @@ const GameState = (() => {
 
 })();
 
-// Load the optional Simplified Chinese presentation layer. It only translates
-// visible DOM text and leaves game state / protocol values untouched.
+// Optional presentation modules loaded after the renderer registry exists.
 void import('/js/i18n-zh-cn.js').catch((err) => {
   console.warn('[i18n] failed to load zh-CN translations', err);
+});
+void import('/js/games/hex-settlers/renderer.js').catch((err) => {
+  console.warn('[hex-settlers] failed to load renderer', err);
 });
