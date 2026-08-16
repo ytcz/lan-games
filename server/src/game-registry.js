@@ -19,6 +19,7 @@ const registry = {
   battleship: require('../games/battleship/game-logic'),
   life: require('../games/life/game-logic'),
   checkers: require('../games/checkers/game-logic'),
+  'hex-settlers': require('../games/hex-settlers/game-logic'),
 };
 
 /**
