@@ -562,8 +562,7 @@ function getStateForPlayer(state, userId) {
   view.players = view.players.map((p) => {
     if (p.userId === userId) return p;
     const resourceCount = totalResources(p.resources);
-    const { resources, ...rest } = p;
-    return { ...rest, resources: null, resourceCount };
+    return { ...p, resources: null, resourceCount };
   });
   return view;
 }
