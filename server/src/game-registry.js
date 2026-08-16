@@ -3,11 +3,8 @@
 /**
  * game-registry.js
  *
- * Central registry of game-logic modules.  Add a new entry here to make a
- * second game type available in the framework.
- *
- * Each value must implement the GameLogic interface defined in
- * game-logic-interface.js.
+ * Central registry of game-logic modules. Add an entry here to make a game
+ * type available in the framework.
  */
 
 const registry = {
@@ -19,20 +16,15 @@ const registry = {
   battleship: require('../games/battleship/game-logic'),
   life: require('../games/life/game-logic'),
   checkers: require('../games/checkers/game-logic'),
+  'hex-settlers': require('../games/hex-settlers/registered-logic'),
 };
 
-/**
- * Return the game-logic module for the given game type.
- * @param {string} gameType  e.g. 'monopoly'
- * @throws {Error} if the game type is not registered
- */
 function getGameLogic(gameType) {
   const logic = registry[gameType];
   if (!logic) throw new Error(`Unknown game type: "${gameType}"`);
   return logic;
 }
 
-/** Return all registered game type keys. */
 function listGameTypes() {
   return Object.keys(registry);
 }
