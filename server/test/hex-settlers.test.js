@@ -1,6 +1,6 @@
 'use strict';
 
-const gl = require('../games/hex-settlers/game-logic');
+const gl = require('../games/hex-settlers/game-logic-guarded');
 
 function makePlayers() {
   const config = gl.getConfigCopy();
@@ -14,8 +14,8 @@ function makePlayers() {
   return players;
 }
 
-function makeGame() {
-  return gl.initGame('g1', 'Test', makePlayers(), gl.getConfigCopy());
+function makeGame(config = gl.getConfigCopy()) {
+  return gl.initGame('g1', 'Test', makePlayers(), config);
 }
 
 function firstLegalSettlement(state) {
@@ -55,6 +55,18 @@ function giveResources(player, values) {
     ore: 0,
     ...values,
   };
+}
+
+function makeRobberChoiceState() {
+  const state = makeGame();
+  state.turnState.phase = 'robber';
+  const targetHex = state.board.hexes.find((h) => !h.robber);
+  const victimVertex = targetHex.vertices[0];
+  state.board.vertices[victimVertex].building = { owner: 'p2', type: 'settlement' };
+  giveResources(state.players[0], {});
+  giveResources(state.players[1], { brick: 1 });
+  giveResources(state.players[2], {});
+  return { state, targetHex };
 }
 
 describe('Hex Settlers', () => {
@@ -103,8 +115,21 @@ describe('Hex Settlers', () => {
     expect(metadata.maxPlayers).toBe(4);
   });
 
-  test('skipTurn is dispatched and forfeits a disconnected pre-roll turn', () => {
+  test('online players cannot invoke the timeout-only skipTurn action', () => {
     const state = completeSetup();
+    expect(state.turnState.phase).toBe('roll');
+    expect(state.players[0].connected).toBe(true);
+
+    const result = gl.applyAction(state, 'p1', 'skipTurn', {});
+
+    expect(result.error).toMatch(/disconnected/i);
+    expect(result.state).toBe(state);
+    expect(gl.getCurrentPlayer(state).userId).toBe('p1');
+  });
+
+  test('skipTurn forfeits a disconnected pre-roll turn without rolling', () => {
+    const state = completeSetup();
+    state.players[0].connected = false;
     expect(state.turnState.phase).toBe('roll');
     expect(gl.isTurnTimerBlocked(state)).toBe(false);
     expect(gl.getCurrentPlayer(state).userId).toBe('p1');
@@ -121,6 +146,7 @@ describe('Hex Settlers', () => {
 
   test('skipTurn advances a disconnected player from the main phase', () => {
     const state = completeSetup();
+    state.players[0].connected = false;
     state.turnState.phase = 'main';
     state.turnState.rolled = true;
     state.turnState.dice = [3, 4];
@@ -204,5 +230,80 @@ describe('Hex Settlers', () => {
 
     expect(result.error).toMatch(/non-negative integers/i);
     expect(result.state).toBe(state);
+  });
+
+  test.each([0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'bankTrade rejects an invalid runtime bankTradeRatio: %p',
+    (ratio) => {
+      const state = completeSetup();
+      state.turnState.phase = 'main';
+      state.config.settings.bankTradeRatio = ratio;
+      giveResources(state.players[0], { brick: 4 });
+
+      const result = gl.applyAction(state, 'p1', 'bankTrade', {
+        give: 'brick',
+        take: 'grain',
+      });
+
+      expect(result.error).toMatch(/positive integer/i);
+      expect(result.state).toBe(state);
+      expect(state.players[0].resources.brick).toBe(4);
+      expect(state.players[0].resources.grain).toBe(0);
+    },
+  );
+
+  test('initGame normalizes an invalid bankTradeRatio override to the safe default', () => {
+    const config = gl.getConfigCopy();
+    config.settings.bankTradeRatio = -1;
+    const state = makeGame(config);
+    expect(state.config.settings.bankTradeRatio).toBe(4);
+  });
+
+  test('moving the robber requires a legal victim when an adjacent player has cards', () => {
+    const { state, targetHex } = makeRobberChoiceState();
+    const originalRobberId = state.board.hexes.find((h) => h.robber).id;
+
+    const noVictim = gl.applyAction(state, 'p1', 'moveRobber', {
+      hexId: targetHex.id,
+      targetUserId: null,
+    });
+    expect(noVictim.error).toMatch(/choose an adjacent player/i);
+    expect(noVictim.state).toBe(state);
+    expect(state.board.hexes[originalRobberId].robber).toBe(true);
+
+    const invalidVictim = gl.applyAction(state, 'p1', 'moveRobber', {
+      hexId: targetHex.id,
+      targetUserId: 'p3',
+    });
+    expect(invalidVictim.error).toMatch(/choose an adjacent player/i);
+    expect(invalidVictim.state).toBe(state);
+  });
+
+  test('moving the robber steals from the selected eligible victim', () => {
+    const { state, targetHex } = makeRobberChoiceState();
+    const result = gl.applyAction(state, 'p1', 'moveRobber', {
+      hexId: targetHex.id,
+      targetUserId: 'p2',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.state.turnState.phase).toBe('main');
+    expect(result.state.board.hexes[targetHex.id].robber).toBe(true);
+    expect(result.state.players[0].resources.brick).toBe(1);
+    expect(result.state.players[1].resources.brick).toBe(0);
+  });
+
+  test('moving the robber without a victim is legal when no adjacent player has cards', () => {
+    const { state, targetHex } = makeRobberChoiceState();
+    giveResources(state.players[1], {});
+
+    const result = gl.applyAction(state, 'p1', 'moveRobber', {
+      hexId: targetHex.id,
+      targetUserId: null,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.state.turnState.phase).toBe('main');
+    expect(result.state.board.hexes[targetHex.id].robber).toBe(true);
   });
 });
