@@ -2,7 +2,6 @@ const HexSettlersRenderer = (() => {
   let _root=null, _myUserId=null, _emit=null, _state=null, _mode=null, _isSpectator=false;
   const NS='http://www.w3.org/2000/svg';
   const TERRAIN={brick:'#b7654a',lumber:'#47794a',wool:'#8fbd68',grain:'#d4b85e',ore:'#777b82',desert:'#d8c49a'};
-  const LABEL={brick:'砖',lumber:'木',wool:'羊',grain:'麦',ore:'矿'};
   function svg(name,attrs={}){const el=document.createElementNS(NS,name);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
   function me(){return _state?.players?.find(p=>p.userId===_myUserId);}
   function cur(){return _state?.players?.[_state?.turnState?.currentPlayerIndex];}
@@ -13,7 +12,7 @@ const HexSettlersRenderer = (() => {
   function setTitle(text){const e=document.getElementById('action-title');if(e)e.textContent=text;}
   function renderBoard(){
     const host=_root.querySelector('.hs-board');host.innerHTML='';
-    const s=svg('svg',{viewBox:'0 0 700 540',class:'hs-svg'});
+    const s=svg('svg',{viewBox:'0 0 700 540',width:'100%',height:'auto',class:'hs-svg'});
     for(const h of _state.board.hexes){
       const g=svg('g',{'data-hex':h.id,class:'hs-hex'});const p=svg('polygon',{points:polygonPoints(h),fill:TERRAIN[h.terrain]||'#aaa',stroke:'#f4ead7','stroke-width':4});g.appendChild(p);
       const[cx,cy]=xy(h.x,h.y);if(h.number){const c=svg('circle',{cx,cy,r:20,fill:'#f5eddc'});g.appendChild(c);const t=svg('text',{x:cx,y:cy+6,'text-anchor':'middle','font-size':18,'font-weight':'700',fill:(h.number===6||h.number===8)?'#b62121':'#222'});t.textContent=h.number;g.appendChild(t);}if(h.robber){const t=svg('text',{x:cx,y:cy-27,'text-anchor':'middle','font-size':24});t.textContent='♟';g.appendChild(t);}g.onclick=()=>{if(_mode==='robber')chooseRobber(h.id);};s.appendChild(g);
@@ -38,7 +37,7 @@ const HexSettlersRenderer = (() => {
     if(phase==='robber'){setTitle('移动强盗');_mode='robber';return;}
     if(phase==='main'){setTitle(`行动阶段${_state.turnState.lastRoll?`（本回合掷出 ${_state.turnState.lastRoll}）`:''}`);addButton('修路',()=>{_mode='road';renderBoard();});addButton('建定居点',()=>{_mode='settlement';renderBoard();});addButton('升级城市',()=>{_mode='city';renderBoard();});addButton('4:1 银行交易',doBankTrade);addButton('与玩家交易',doPlayerTrade);addButton('结束回合',()=>_emit('endTurn',{}));}
   }
-  function init(container,state,myUserId,emitAction,options={}){_root=document.createElement('div');_root.className='hs-wrap';_root.innerHTML='<div class="hs-info"></div><div class="hs-board"></div>';container.appendChild(_root);_myUserId=myUserId;_emit=emitAction;_isSpectator=!!options.isSpectator;update(state);}
+  function init(container,state,myUserId,emitAction,options={}){_root=document.createElement('div');_root.className='hs-wrap';_root.style.cssText='width:100%;max-width:900px;margin:0 auto;padding:8px;box-sizing:border-box';_root.innerHTML='<div class="hs-info" style="line-height:1.8;padding:8px 10px;background:rgba(0,0,0,.04);border-radius:8px;margin-bottom:8px"></div><div class="hs-board" style="width:100%"></div>';container.appendChild(_root);_myUserId=myUserId;_emit=emitAction;_isSpectator=!!options.isSpectator;update(state);}
   function update(state){_state=state;if(!_root||!state?.board)return;renderSidebar();renderBoard();}
   function onEvent(ev){if(ev.type==='ACTION_REJECTED')UIManager.appendLog(`⚠ ${ev.data.message}`,'info');if(ev.type==='GAME_OVER')SoundManager.playGameOver();}
   function destroy(){_root?.remove();_root=null;_state=null;_myUserId=null;_emit=null;_mode=null;}
