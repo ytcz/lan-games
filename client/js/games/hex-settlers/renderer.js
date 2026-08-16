@@ -12,7 +12,9 @@ const HexSettlersRenderer = (() => {
   function setTitle(text){const e=document.getElementById('action-title');if(e)e.textContent=text;}
   function renderBoard(){
     const host=_root.querySelector('.hs-board');host.innerHTML='';
-    const s=svg('svg',{viewBox:'0 0 700 540',width:'100%',height:'auto',class:'hs-svg'});
+    // The board extends slightly beyond y=0..540 with the current axial-to-pixel
+    // transform. Add vertical padding so the top/bottom hexes are never clipped.
+    const s=svg('svg',{viewBox:'0 -30 700 600',width:'100%',height:'auto',class:'hs-svg'});
     for(const h of _state.board.hexes){
       const g=svg('g',{'data-hex':h.id,class:'hs-hex'});const p=svg('polygon',{points:polygonPoints(h),fill:TERRAIN[h.terrain]||'#aaa',stroke:'#f4ead7','stroke-width':4});g.appendChild(p);
       const[cx,cy]=xy(h.x,h.y);if(h.number){const c=svg('circle',{cx,cy,r:20,fill:'#f5eddc'});g.appendChild(c);const t=svg('text',{x:cx,y:cy+6,'text-anchor':'middle','font-size':18,'font-weight':'700',fill:(h.number===6||h.number===8)?'#b62121':'#222'});t.textContent=h.number;g.appendChild(t);}if(h.robber){const t=svg('text',{x:cx,y:cy-27,'text-anchor':'middle','font-size':24});t.textContent='♟';g.appendChild(t);}g.onclick=()=>{if(_mode==='robber')chooseRobber(h.id);};s.appendChild(g);
